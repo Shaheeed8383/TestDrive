@@ -18,7 +18,7 @@ def install(app):
 def upload(app):
     buf=io.BytesIO()
     with tarfile.open(fileobj=buf,mode='w:gz') as t:
-        for f in ['worker.py','serve.sh','trial.py']: t.add(f)
+        for f in ['worker.py','serve.sh','trial.py','planner.py']: t.add(f)
     exec_on(app,'tar xzf - -C drive',buf.getvalue())
 def parallel(fn):
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
@@ -49,6 +49,19 @@ def run(spec):
             if hashlib.sha256(json.dumps(payload['notes'],sort_keys=True).encode()).hexdigest()!=spec['expected_digest']:
                 raise ValueError('Box snapshot changed since verification')
         del payload['folder']
+    if spec.get('semantic') or any(row[1]=='auto' for row in payload['tasks']):
+        goals=spec.get('goals') or [r[0] for r in payload['tasks']]
+        if len(goals)!=5 or not all(isinstance(g,str) and 0<len(g)<151 for g in goals):
+            raise ValueError('Enter five short goals')
+        request=json.dumps(dict(notes=payload['notes'],goals=goals)).encode()
+        try:
+            plans=json.loads(exec_on('tiddly','cd drive; ai-env/bin/python planner.py',request))
+        except subprocess.CalledProcessError as exc:
+            raise ValueError('Semantic planner unavailable. Install the model on td-tiddly or specify literal queries.') from exc
+        payload['plans']=[p if spec.get('semantic') or row[1]=='auto' else dict(rank=[]) for row,p in zip(payload['tasks'],plans)]
+        payload['tasks']=[[g,row[1],row[2]]
+                          for g,row in zip(goals,payload['tasks'])]
+        validate(payload['tasks'])
     def stage(app):
         d=json.loads(exec_on(app,f'cd drive; env/bin/python worker.py {app} {rid}',json.dumps(payload).encode()))
         return d

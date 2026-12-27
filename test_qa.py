@@ -30,3 +30,23 @@ class QA(TestCase):
         with patch('showcase.Path.read_bytes',return_value=b'123456789'):
             self.assertEqual(self.fetch(showcase.Handler,'/demo.mp4',{'Range':'bytes=2-4'}),(206,b'345'))
             self.assertEqual(self.fetch(showcase.Handler,'/demo.mp4',{'Range':'bytes=-2'}),(206,b'89'))
+
+class SemanticQA(TestCase):
+    def test_ranking_is_bounded(self):
+        import planner,numpy
+        class Model:
+            def encode(self,inputs):
+                self.inputs=inputs
+                return numpy.asarray([[0.,1.],[1.,0.],[.8,.2],[0.,0.],[1.,0.]])
+        model=Model()
+        data=planner.plan(dict(A='red',B='blue',C='green',D=''),['ocean'],model)
+        self.assertEqual(model.inputs[-1],'ocean')
+        self.assertEqual(data,[dict(rank=[1,2,0])])
+    def test_plan_uses_actual_import_names(self):
+        with tempfile.TemporaryDirectory() as tmp,patch('sys.stdout',io.StringIO()):
+            root=Path(tmp)/'run'
+            source=dict(tasks=[['goal','auto','answer']],notes={'A?':'one','A!':'two'},plans=[dict(rank=[1,0])])
+            with patch('sys.stdin',io.StringIO(json.dumps(source))):
+                worker.prepare('silver',root)
+            names=json.loads((root/'candidates.json').read_text())[0]
+            self.assertEqual([(root/'space'/(n+'.md')).read_text() for n in names],['one','two'])

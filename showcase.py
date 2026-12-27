@@ -1,9 +1,35 @@
 """Serve only the two public demo files. Support single byte requests for MP4 seeking."""
-import re
+import re,json,threading
+gate=threading.BoundedSemaphore(2)
+def predict(goal):
+    from planner import plan
+    titles=sorted(notes)
+    item=plan(notes,[goal],model)[0]
+    return [dict(title=titles[i],body=notes[titles[i]]) for i in item['rank']]
+
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
 class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if self.path!='/plan' or self.headers.get('Content-Type')!='application/json':
+            return self.send_error(404)
+        if not gate.acquire(False):return self.send_error(429)
+        try:
+            self.connection.settimeout(5)
+            size=int(self.headers.get('Content-Length','0'))
+            if not 0<size<=1024:return self.send_error(413)
+            goal=json.loads(self.rfile.read(size))['goal']
+            if not isinstance(goal,str) or not 2<=len(goal.strip())<=150:return self.send_error(400)
+            data=json.dumps(predict(goal)).encode()
+            self.send_response(200)
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Type','application/json')
+            self.send_header('Content-Length',str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except (ValueError,TypeError,KeyError): self.send_error(400)
+        finally:gate.release()
     def do_HEAD(self):
         self.do_GET()
     def do_GET(self):
@@ -33,4 +59,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type','video/mp4' if name.endswith('mp4') else 'text/html; charset=utf-8')
         self.end_headers()
         if self.command!='HEAD':self.wfile.write(data[start:end+1])
-if __name__=='__main__':ThreadingHTTPServer(('0.0.0.0',8383),Handler).serve_forever()
+if __name__=='__main__':
+    from model2vec import StaticModel
+    model=StaticModel.from_pretrained('/home/sprite/drive/embed')
+    notes=json.loads(Path('fictional.json').read_text())
+    ThreadingHTTPServer(('0.0.0.0',8383),Handler).serve_forever()
