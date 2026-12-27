@@ -8,7 +8,7 @@ def decode_note(data):
             return data.decode('utf-16')
         raise ValueError('Unsupported encoding. Save notes as UTF-8 or UTF-16 with BOM')
 
-def box(folder):
+def box(folder,with_tasks=False):
     if not re.fullmatch(r'[0-9]+',folder): raise ValueError('Use a numeric Box folder ID')
     g=json.loads(sp.check_output(['sprite-env','connectors','find','box']))
     if g['match']!='connected': raise RuntimeError('Grant Box access to this Sprite')
@@ -21,14 +21,20 @@ def box(folder):
     entries=json.loads(get('folders/'+folder+'/items?limit=100')) 
     if entries['total_count']>100: raise ValueError('Choose a folder with at most 100 items')
     notes={}
+    tasks=None
     for e in entries['entries']:
         p=Path(e['name'])
+        if with_tasks and e['type']=='file' and e['name']=='tasks.json':
+            tasks=json.loads(get('files/'+e['id']+'/content'))['tasks']
         if e['type']=='file' and p.suffix.lower() in ['.txt','.md']:
             title=p.stem
             if title in notes:
                 title=p.stem+' '+p.suffix[1:]
                 while title in notes:title+=' copy'
             notes[title]=get('files/'+e['id']+'/content')
+    if with_tasks:
+        if tasks is None:raise ValueError("Missing tasks.json in Box")
+        return dict(notes=notes,tasks=tasks)
     return notes
 
 def prepare(app,run):
