@@ -16,13 +16,10 @@ jobs:
       - run: python -m pip install otterwiki==2.28.2 gunicorn playwright
       - run: python -m playwright install --with-deps chromium
       - run: python -m unittest -v
-      - run: |
-          python - <<'PY'
-          from pathlib import Path
-          import otterwiki
-          for path in (Path(otterwiki.__file__).parent/'templates').rglob('*.html'):
-              for line in path.read_text().splitlines():
-                  if 'markdown-body' in line or 'article' in line or 'page.content' in line:
-                      print(path.name, line[:150])
-          PY
-      - run: if test -f qa_otter.py; then python qa_otter.py; fi
+      - run: sudo apt-get update -q && sudo apt-get install -y ffmpeg
+      - run: python build_demo.py
+      - run: python qa_otter.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recorded-demo
+          path: public/
