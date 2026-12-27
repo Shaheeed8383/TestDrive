@@ -1,0 +1,32 @@
+<style>
+#lab{background:#202920;color:#fff;border-radius:16px;padding:22px 24px;margin:0 0 18px}#lab p{color:#d8e1d1;margin:6px 0 12px}#lab small{color:#def787}#lab form{display:flex;gap:10px;align-items:center}#lab button{background:#dcfa79}#lab input{width:100%;border:none}#lab details{border-top:1px solid #51624d;padding:2px 0}#lab summary{color:#e6f5d5}#lab h2{margin-top:6px}#lab output{display:block;margin-top:10px}
+</style>
+<div id="lab" hidden>
+<small>LIVE PLANNER · 25 FICTIONAL NOTES</small>
+<h2>What are you trying to find?</h2>
+<p>Try a question about plants, trains or guest WiFi. Only use sample data. Your question goes to a local model on Fly.</p>
+<form id="goalForm"><input id="goal" aria-label="Lookup goal" value="When should I water my plants?" maxlength="150" minlength="2" required><button>Rank pages →</button></form>
+<output id="matches" aria-live="polite"></output>
+</div>
+<script>
+if(location.protocol.startsWith('http')){
+ const lab=document.getElementById('lab'), form=document.getElementById('goalForm'), results=document.getElementById('matches')
+ lab.hidden=false
+ form.onsubmit=async e=>{
+ e.preventDefault()
+ const button=form.querySelector('button')
+ button.disabled=true;results.textContent='Ranking pages…'
+ try{
+ const r=await fetch('/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goal:document.getElementById('goal').value})})
+ if(!r.ok)throw Error()
+ const rows=await r.json()
+ results.textContent='Model suggestions · expand to read. The browser tests below are recorded.'
+ rows.forEach(({title,body},i)=>{
+ const item=document.createElement('details'),summary=document.createElement('summary'),p=document.createElement('p')
+ summary.textContent=(i+1)+' · '+title;p.textContent=body
+ item.append(summary,p);results.append(item)
+ })
+ }catch{results.textContent='Planner unavailable. The recorded trial is still available.'}finally{button.disabled=false}
+ }
+}
+</script>

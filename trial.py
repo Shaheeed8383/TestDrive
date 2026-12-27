@@ -18,6 +18,8 @@ for retry in range(10):
         if retry==9:raise
     time.sleep(1)
 else:raise RuntimeError('Service did not become ready')
+candidates=root/'candidates.json'
+plans=json.loads(candidates.read_text()) if candidates.exists() else []
 results=[]
 with sync_playwright() as p:
     b=p.chromium.launch()
@@ -27,13 +29,38 @@ with sync_playwright() as p:
     for j,(name,query,expected) in enumerate(json.loads((root/'tasks.json').read_text())):
         samples=[]
         for attempt in range(3):
+            trace=[]
             method='Full-text search'
             passed=False
             reason=''
             start=time.monotonic()
             try:
                 page.goto(start_url,timeout=12000)
-                if app=='silver':
+                if plans and plans[j]:
+                    # One model-ranked candidate at a time. Only observed matches count.
+                    for title in plans[j]:
+                        trace.append(title)
+                        try:
+                            if app=='silver':
+                                page.goto(base+quote(title))
+                                view=page.locator('.cm-content').first
+                            elif app=='otter':
+                                page.goto(base+quote(title.lower().replace(' ','_')))
+                                view=page.locator('article.page')
+                            else:
+                                page.goto(base+'#'+quote(title))
+                                view=page.locator('.tc-tiddler-frame').filter(
+                                    has=page.locator('.tc-title',has_text=re.compile('^'+re.escape(title)+'$'))
+                                ).first.locator('.tc-tiddler-body').first
+                            view.wait_for(timeout=2500)
+                            view.get_by_text(re.compile(re.escape(expected),re.I)).first.wait_for(state='visible',timeout=1100)
+                            passed=True
+                            break
+                        except Exception as exc:
+                            reason=type(exc).__name__+' · answer not confirmed'
+                    method='Semantic plan · '+' → '.join(trace)
+                    if passed:reason=''
+                elif app=='silver':
                     page.locator('.sb-page-name-editor').wait_for()
                     # Use the same rendered-page lookup for every query.
                     # Rotate the starting position to avoid fixed alphabetical bias.
@@ -68,7 +95,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(450)
             image=page.screenshot(type='jpeg',quality=77)
     
-            samples.append((dict(method=method,ok=passed,error=reason,ms=ms),image))
+            samples.append((dict(path=trace,method=method,ok=passed,error=reason,ms=ms),image))
         representative=sorted(samples,key=lambda x:x[0]['ms'])[1]
         failures=[s for s in samples if not s[0]['ok']]
         evidence=failures[0] if failures else representative

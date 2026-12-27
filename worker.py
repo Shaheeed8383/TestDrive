@@ -50,6 +50,7 @@ def prepare(app,run):
         (folder/'tiddlywiki.info').write_text(json.dumps(dict(plugins=['tiddlywiki/tiddlyweb','tiddlywiki/filesystem'],themes=['tiddlywiki/vanilla','tiddlywiki/snowwhite'])))
         folder=folder/'tiddlers'
         folder.mkdir()
+    titles=[]
     targets=[]
     used=set()
     repairs=[]
@@ -60,12 +61,16 @@ def prepare(app,run):
         while normalized(title) in used:title+=' copy'
         used.add(normalized(title))
         if name!=title: repairs.append('Normalized title '+str(j+1))
+        titles.append(title)
         if app=='tiddly':
             (folder/f'n{j}.json').write_text(json.dumps([dict(title=title,type='text/plain',text=body)]))
         else:
             file=title.lower().replace(' ','_') if app=='otter' else title
             targets.append(folder/(file+'.md'))
             targets[-1].write_bytes(body.encode())
+    if spec.get('plans'):
+        mapped=[[titles[i] for i in plan['rank']] for plan in spec['plans']]
+        (root/'candidates.json').write_text(json.dumps(mapped))
     # Read each staged copy back before starting the app.
     for j,(_,body) in enumerate(sorted(notes.items())):
         if app=='tiddly':

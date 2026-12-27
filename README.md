@@ -1,6 +1,6 @@
 # Test Drive
 
-Three private Fly Sprites try five note lookups against identical data. The agent uses deterministic browser actions, no model subscription. [Interactive demo](https://showcase--td-tiddly--default--mohammed-shaheed-pasha.sprites.app/) · [Recorded walkthrough](public/demo.mp4)
+Three private Fly Sprites try five note lookups against identical data. A local Potion embedding model ranks pages for browser verification. No model subscription required. [Interactive demo](https://showcase--td-tiddly--default--mohammed-shaheed-pasha.sprites.app/) · [Recorded walkthrough](public/demo.mp4)
 
 Open public/index.html from a checkout to browse the recorded synthetic run without credentials. It contains 15 screenshots. The live app links and deletion controls are available only in the operator workflow.
 
@@ -8,7 +8,18 @@ Open public/index.html from a checkout to browse the recorded synthetic run with
 
 ## What happened in the recorded run
 
-Test Drive loaded 25 fictional Markdown notes using the Box connector on one Sprite. Each worker checked imported contents before starting the corresponding app. Each completed all five lookups. Median observed times were 0.257 seconds for An Otter Wiki, 0.392 for TiddlyWiki and 3.940 for SilverBullet. This archived run scanned SilverBullet pages alphabetically and checked Otter’s whole page. It measured each task once. The archived times do not establish a winner. Click a time to compare screenshots for that task.
+The public planner ranks 25 fictional notes on demand. The browser evidence below it is recorded. Each private app completed all five tasks three times on the same Box snapshot. On the watering and reading tasks, all three apps needed a second candidate page. All tied on accuracy. Browser timings exclude ranking and do not measure native search speed.
+
+## Optional semantic mode
+
+After installing the apps, grant Box access and configure the folder IDs as described below. The controller Sprite needs uv. Change personal if needed.
+
+```sh
+fly sprites exec -o personal -s td-tiddly --stdin -- bash -s < planner-install.sh
+python3 rerun.py --semantic
+```
+
+The pinned Potion model receives only goals and note titles plus up to 3,500 characters per note. The replay uses five natural-language goals paired with the expected answers in Box tasks.json. Enter auto as a dashboard search phrase to enable semantic ranking on a custom row. The browser opens up to three ranked candidates and advances when it cannot verify the answer. The checker sees expected answers. The planner does not. This mode supports retrieval, with no arbitrary browser actions or editing.
 
 ## Use the existing deployment
 
@@ -44,8 +55,8 @@ The rule-based importer handles BOM encodings, unsafe filenames, reserved titles
 
 ## QA and demo publishing
 
-Run `python3 -m unittest -v`. To replicate the Otter regression, use a disposable environment with port 8080 available and install otterwiki==2.28.2, gunicorn and playwright. Run `python3 -m playwright install --with-deps chromium`, then `python3 qa_otter.py`. This uses a temporary wiki with Router and Ceramics, no Home, and no Box or Fly credentials.
+Install NumPy and run `python3 -m unittest -v`. To replicate the Otter regression, use a disposable environment with port 8080 available and install otterwiki==2.28.2, gunicorn and playwright. Run `python3 -m playwright install --with-deps chromium`, then `python3 qa_otter.py`. This uses a temporary wiki with Router and Ceramics, no Home, and no Box or Fly credentials.
 
-With Chromium and FFmpeg installed, `python3 build_demo.py` rebuilds the static comparison and walkthrough from the already public recorded evidence. The import summary shows the recorded digest and upload responses. It is not a recording of a new Box transfer. The build deliberately never reads private current.html. The first build extracts demo-recording.json from the committed public/index.html. Preserve this file if rebuilding from scratch.
+With Chromium and FFmpeg installed, `python3 build_demo.py` rebuilds the static comparison and walkthrough from the already public recorded evidence. The import summary shows the recorded digest and upload responses. It is not a recording of a new Box transfer. The build deliberately never reads private current.html. The bundled demo-recording.json contains only synthetic evidence.
 
-To publish to an existing dedicated td-tiddly Sprite, review the generated files, authenticate flyctl, then run `bash publish-demo.sh`. This replaces the showcase service and makes only its demo routes public. Confirm `curl -I -H 'Range: bytes=0-99' "$SHOWCASE_URL/demo.mp4"` returns 206 and Content-Range. The hosted page can differ from a branch until deployed. The public snapshot supports browsing evidence only. A real trial requires your own authenticated controller.
+After installing the semantic model on td-tiddly, review the generated files, authenticate flyctl, then run `bash publish-demo.sh`. This replaces the showcase service and makes only its demo routes public. Confirm `curl -I -H 'Range: bytes=0-99' "$SHOWCASE_URL/demo.mp4"` returns 206 and Content-Range. The hosted page can differ from a branch until deployed. The offline snapshot only shows evidence. The hosted planner accepts sample questions in memory and has no Box integration on the public request path. A real trial requires your own authenticated controller.
