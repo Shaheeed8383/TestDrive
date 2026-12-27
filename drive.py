@@ -3,7 +3,7 @@ from pathlib import Path
 apps={'otter':'An Otter Wiki','tiddly':'TiddlyWiki','silver':'SilverBullet'}
 org=os.environ.get('FLY_ORG','personal')
 fly=shutil.which('fly') or str(Path.home()/'.fly/bin/fly')
-def call(*args,data=b'',timeout=300):
+def call(*args,data=b'',timeout=900):
     return subprocess.run([fly,'sprites',*args,'-o',org] if 'exec' not in args and '--' not in args else [fly,'sprites',*args],input=data,stdout=subprocess.PIPE,check=True,timeout=timeout).stdout
 def exec_on(app,script,data=b''):
     return call('exec','-o',org,'-s','td-'+app,'--stdin','--','bash','-ec',script,data=data)
@@ -23,17 +23,27 @@ def upload(app):
 def parallel(fn):
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         return list(pool.map(fn,apps))
+def validate(tasks):
+    if not isinstance(tasks,list) or len(tasks)!=5 or not all(isinstance(x,list) and len(x)==3 and all(isinstance(y,str) and 0<len(y.strip())<=150 for y in x) for x in tasks):raise ValueError('Enter five complete task rows')
 def run(spec):
-    tasks=spec['tasks']
-    if len(tasks)!=5 or not all(len(x)==3 and all(isinstance(y,str) and 0<len(y.strip())<=150 for y in x) for x in tasks):raise ValueError('Enter five complete task rows')
+    if not spec.get('box_tasks'):validate(spec['tasks'])
     if spec.get('folder') and not re.fullmatch('[0-9]+',spec['folder']):raise ValueError('Invalid Box ID')
     rid='r'+uuid.uuid4().hex[:12]
     parallel(url)
     parallel(upload)
     payload=dict(spec)
     if spec.get('folder'):
-        script="cd drive; env/bin/python -c 'from worker import *; print(json.dumps(box(sys.stdin.read())))'"
-        payload['notes']=json.loads(exec_on('tiddly',script,spec['folder'].encode()))
+        script="cd drive; env/bin/python -c 'from worker import *; print(json.dumps(box(**json.load(sys.stdin))))'"
+        args=dict(folder=spec['folder'],with_tasks=bool(spec.get('box_tasks')))
+        try:
+            result=json.loads(exec_on('tiddly',script,json.dumps(args).encode()))
+        except subprocess.CalledProcessError as exc:
+            raise ValueError('Box import failed. Check connector access, folder ID, text encoding and file limits.') from exc
+        if args['with_tasks']:
+            validate(result['tasks'])
+            payload.update(result)
+        else:payload['notes']=result
+        if not 1<=len(payload['notes'])<=30:raise ValueError('Choose a folder with 1 to 30 Markdown or text files.')
         if spec.get('expected_digest'):
             import hashlib
             if hashlib.sha256(json.dumps(payload['notes'],sort_keys=True).encode()).hexdigest()!=spec['expected_digest']:
@@ -47,9 +57,13 @@ def run(spec):
     def test(app):
         call('services','register','-o',org,'td-'+app,'http','--port','8080','--restart','always','--','bash','/home/sprite/drive/serve.sh',app,rid)
         call('services','restart','td-'+app,'http')
-        script=f'cd drive; curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://localhost:8080/ >/dev/null; env/bin/python trial.py {app} {rid}'
+        script=f'cd drive; env/bin/python trial.py {app} {rid}'
         exec_on(app,script)
-    parallel(test)
+    # Avoid overlapping browser loads while comparing elapsed times.
+    for app in apps:
+        try:test(app)
+        except subprocess.SubprocessError as exc:
+            raise ValueError(apps[app]+' service or browser failed. Inspect its Sprite log.') from exc
     Path('last-run.json').write_text(json.dumps(dict(run=rid,imports=meta)))
     return collect(rid,meta[0]['count'],'Box' if spec.get('folder') else 'Sample',meta[0]['repairs'])
 def collect(rid,count,source,repairs):

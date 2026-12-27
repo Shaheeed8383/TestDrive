@@ -1,0 +1,48 @@
+name: QA
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install otterwiki==2.28.2 gunicorn playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m unittest -v
+      - run: sudo apt-get update -q && sudo apt-get install -y ffmpeg
+      - run: python build_demo.py
+      - run: python qa_otter.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recorded-demo
+          path: public/
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [silver, tiddly]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - if: matrix.app == 'silver'
+        run: |
+          curl -fsSL https://github.com/silverbulletmd/silverbullet/releases/download/2.12.1/silverbullet-server-linux-x86_64.zip -o server.zip
+          unzip server.zip
+          chmod +x silverbullet
+      - if: matrix.app == 'tiddly'
+        run: npm install tiddlywiki@5.4.1 --no-audit --no-fund
+      - run: python qa_apps.py ${{ matrix.app }}

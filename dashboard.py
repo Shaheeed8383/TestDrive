@@ -24,6 +24,8 @@ class UI(BaseHTTPRequestHandler):
         self.wfile.write(body.encode())
     def do_GET(self):
         if self.path!='/':return self.reply(404,'Not found')
+        if not Path('current.html').is_file():
+            return self.reply(200,'<title>Test Drive</title><h1>Start your first trial</h1><p>On the controller, run <code>python3 drive.py run sample.json</code> and refresh this page.</p>')
         self.reply(200,Path('current.html').read_text().replace('<script>','<script>window.localControl=true;',1))
     def do_POST(self):
         if self.headers.get('Host') not in ('127.0.0.1:8765','localhost:8765') or self.path not in ('/run','/clean') or self.headers.get('X-Test-Drive')!='1':return self.reply(403,'Forbidden')
@@ -36,8 +38,11 @@ class UI(BaseHTTPRequestHandler):
             if not plan['folder']:raise ValueError
             drive.run(dict(folder=plan['folder'],tasks=plan['tasks']))
             self.reply(200,'Done')
-        except Exception:
+        except Exception as error:
+            import logging,html
+            logging.exception('Test Drive operation failed')
             if self.path=='/clean':return self.reply(400,'Cleanup stopped. Check the live Sprite list for partial changes.')
+            if isinstance(error,ValueError) and str(error):return self.reply(400,html.escape(str(error)))
             self.reply(400,'Trial failed. Check the Box folder ID, Sprite access and terminal log.')
         finally:lock.release()
 if __name__=='__main__':ThreadingHTTPServer(('127.0.0.1',8765),UI).serve_forever()
