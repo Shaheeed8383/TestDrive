@@ -1,0 +1,12 @@
+node_modules/
+__pycache__/
+reports/
+plan.json
+current.*
+preview.png
+last-run.json
+m1/config.json
+m1/verification.json
+m1/results.json
+m1/*.png
+m1/*.html
