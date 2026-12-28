@@ -1,7 +1,7 @@
 import {createClient} from '@workos-inc/authkit-js'
 const root=document.getElementById('partners')
 root.innerHTML=`<style>
-#partners{padding:20px;background:white;border:1px solid #dcded6;border-radius:16px;margin:0 0 20px}
+#partners [hidden]{display:none!important}#partners{padding:20px;background:white;border:1px solid #dcded6;border-radius:16px;margin:0 0 20px}
 #partners .line{flex-wrap:wrap}#partners input{min-width:170px}
 #partners button:disabled{opacity:.45;cursor:not-allowed}#partners select{font:inherit;padding:10px;border:1px solid #ddd;border-radius:8px}#partners output{display:block;white-space:pre-line;margin-top:10px}
 </style><div class=line><h2>Trial memory</h2><button class=push id=login hidden>Sign in with WorkOS</button></div>
@@ -47,7 +47,8 @@ async function init(){
  const state=b=>b?'connected':'setup needed'
  el('#connections').textContent='Pinecone '+state(s.pinecone)+' · Deepgram '+state(s.deepgram)+' · '+(s.client?'WorkOS enabled':'WorkOS setup needed · shared private Fly profile')
  if(s.client){
-   auth=await createClient(s.client,{redirectUri:location.origin+'/'})
+   // Staging has no same-site WorkOS custom domain for refresh cookies.
+   auth=await createClient(s.client,{redirectUri:location.origin+'/',devMode:s.staging===true})
    btn.hidden=false
    if(!auth.getUser()){btn.onclick=()=>auth.signIn();return}
    btn.textContent='Sign out';btn.onclick=()=>auth.signOut({returnTo:location.origin+'/'})

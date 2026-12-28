@@ -13,6 +13,6 @@ if [[ -n ${WORKOS_CLIENT_ID:-} ]]; then
  printf '%s' "$WORKOS_CLIENT_ID" | fly sprites exec -o "$org" -s td-tiddly --stdin -- bash -ec 'cat >scorecard-v2/client_id'
 fi
 fly sprites config update -o "$org" td-tiddly --private-service report
-fly sprites services register -o "$org" td-tiddly report --cwd /home/sprite/scorecard-v2 --port 8181 --restart always --env PINECONE_INDEX="${PINECONE_INDEX:-test-drive}" -- /home/sprite/drive/ai-env/bin/python partners/server.py
+fly sprites services register -o "$org" td-tiddly report --cwd /home/sprite/scorecard-v2 --port 8181 --restart always --env WORKOS_STAGING="${WORKOS_STAGING:-1}" --env PINECONE_INDEX="${PINECONE_INDEX:-test-drive}" -- /home/sprite/drive/ai-env/bin/python partners/server.py
 fly sprites services restart -o "$org" td-tiddly report
 fly sprites services status -o "$org" td-tiddly report

@@ -92,7 +92,7 @@ class UI(BaseHTTPRequestHandler):
             def available(name):
                 try:return bool(gateway(name))
                 except Exception:return False
-            return self.send(dict(client=CLIENT,pinecone=available('pinecone'),deepgram=available('deepgram')))
+            return self.send(dict(client=CLIENT,staging=os.getenv('WORKOS_STAGING')=='1',pinecone=available('pinecone'),deepgram=available('deepgram')))
         self.send({},404)
     def do_POST(self):
         if self.path not in ('/save','/recall','/voice'):return self.send({},404)
