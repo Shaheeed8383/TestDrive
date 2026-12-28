@@ -1,0 +1,7 @@
+{
+  "name": "test-drive-private-tools",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {"build": "esbuild ui.js --bundle --minify --outfile=bundle.js"},
+  "dependencies": {"@workos-inc/authkit-js":"0.20.5","esbuild":"0.28.2"}
+}
